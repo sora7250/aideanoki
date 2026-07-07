@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>アイデアの木 - 葉っぱを茂らせよう</title>
+  <style>
+    :root {
+      --bg-color: #f4ebd9;
+      --wood-color: #654321;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Helvetica Neue', Arial, sans-serif;
+      background-color: var(--bg-color);
+      overflow-x: hidden;
+      color: #333;
+    }
+    header {
+      background-color: rgba(255, 255, 255, 0.85);
+      padding: 15px;
+      text-align: center;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+      position: relative;
+      z-index: 10;
+    }
+    h1 {
+      margin: 0 0 10px 0;
+      font-size: 24px;
+      display: inline-block;
+    }
+    .edit-btn {
+      background: none;
+      border: none;
+      font-size: 18px;
+      cursor: pointer;
+      margin-left: 10px;
+    }
+    
+    /* メインのキャンバス（木が配置されるエリア） */
+    #tree-container {
+      position: relative;
+      width: 100vw;
+      height: 70vh;
+      background: min-content;
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+    }
+    
+    /* 枯れ木の幹グラフィック（CSSでシンプルに表現） */
+    .tree-trunk {
+      width: 40px;
+      height: 300px;
+      background-color: var(--wood-color);
+      position: relative;
+      border-radius: 10px 10px 0 0;
+    }
+    .tree-branch-1 {
+      position: absolute;
+      width: 150px;
+      height: 20px;
+      background-color: var(--wood-color);
+      top: 100px;
+      left: -120px;
+      transform: rotate(-25deg);
+      border-radius: 10px;
+    }
+    .tree-branch-2 {
+      position: absolute;
+      width: 150px;
+      height: 20px;
+      background-color: var(--wood-color);
+      top: 60px;
+      right: -120px;
+      transform: rotate(25deg);
+      border-radius: 10px;
+    }
+
+    /* 葉っぱのスタイリング */
+    .leaf {
+      position: absolute;
+      width: 90px;
+      height: 60px;
+      border-radius: 0px 50px 0px 50px; /* 葉っぱの形に変形 */
+      box-shadow: 2px 4px 8px rgba(0,0,0,0.15);
+      cursor: pointer;
+      padding: 8px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      user-select: none;
+      transition: transform 0.2s ease, opacity 0.5s ease;
+      animation: grow 0.4s ease-out forwards;
+    }
+    @keyframes grow {
+      0% { transform: scale(0) rotate(-10deg); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .leaf .idea-text {
+      font-size: 11px;
+      font-weight: bold;
+      line-height: 1.2;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-all;
+    }
+    .leaf .author-name {
+      font-size: 9px;
+      text-align: right;
+      opacity: 0.8;
+    }
+    .leaf .like-badge {
+      position: absolute;
+      top: -8px;
+      right: -8px;
+      background: #ff4757;
+      color: white;
+      border-radius: 50%;
+      padding: 2px 6px;
+      font-size: 9px;
+      font-weight: bold;
+    }
+
+    /* 入力フォームエリア */
+    .form-container {
+      background-color: #fff;
+      padding: 20px;
+      box-shadow: 0 -4px 10px rgba(0,0,0,0.05);
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100vw;
+      box-sizing: border-box;
+      z-index: 100;
+    }
+    .form-grid {
+      display: flex;
+      gap: 10px;
+      max-width: 800px;
+      margin: 0 auto;
+      align-items: center;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+    }
+    .color-picker-group {
+      display: flex;
+      gap: 5px;
+    }
+    .color-dot {
+      width: 25px;
+      height: 25px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid transparent;
+    }
+    .color-dot.selected {
+      border-color: #333;
+    }
+    button.submit-btn {
+      background-color: #2ed573;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+  </style>
+  <!-- GASとの通信を行うためのライブラリ（実際のデプロイURLに書き換える、またはGAS側で実行する場合は不要ですが、今回は外部連携を容易にするためにフロント側の記述に寄せます） -->
+</head>
+<body>
+
+  <header>
+    <h1 id="app-title">読み込み中...</h1>
+    <button class="edit-btn" onclick="promptEditTitle()">📝</button>
+  </header>
+
+  <main id="tree-container">
+    <!-- 枯れ木の表現 -->
+    <div class="tree-trunk">
+      <div class="tree-branch-1"></div>
+      <div class="tree-branch-2"></div>
+    </div>
+    <!-- ここに動的に葉っぱ（アイデア）が追加されます -->
+  </main>
+
+  <section class="form-container">
+    <div class="form-grid">
+      <input type="text" id="input-name" placeholder="お名前" style="max-width: 150px;">
+      <input type="text" id="input-idea" placeholder="ひらめいたアイデアを入力！">
+      
+      <div class="color-picker-group">
+        <div class="color-dot selected" style="background-color: #7bed9f;" data-color="#7bed9f"></div>
+        <div class="color-dot" style="background-color: #ffabe1;" data-color="#ffabe1"></div>
+        <div class="color-dot" style="background-color: #ff7f50;" data-color="#ff7f50"></div>
+        <div class="color-dot" style="background-color: #eccc68;" data-color="#eccc68"></div>
+        <div class="color-dot" style="background-color: #74b9ff;" data-color="#74b9ff"></div>
+      </div>
+      
+      <button class="submit-btn" onclick="submitLeaf()">葉を茂らせる</button>
+    </div>
+  </section>
+
+  <script>
+    // 【重要】GASで「Webアプリとしてデプロイ」したあとに発行されるURLをここに貼り付けます
+    const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxtHOJeQCW8NM01oGG9YmTc6CPhSGGS5QBp1uqFwTLeIqwtZJf65BnlrWI84737Od9pbQ/exec";
+    
+    let selectedColor = "#7bed9f";
+
+    // カラーパレットの選択イベント制御
+    document.querySelectorAll('.color-dot').forEach(dot => {
+      dot.addEventListener('click', (e) => {
+        document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('selected'));
+        e.target.classList.add('selected');
+        selectedColor = e.target.getAttribute('data-color');
+      });
+    });
+
+    // アプリ起動時にデータを読み込む
+    window.addEventListener('DOMContentLoaded', () => {
+      fetchData();
+    });
+
+    // GAS経由でデータを呼び出す関数
+    function callGas(functionName, args = []) {
+      // 外部HTMLからGASの関数を叩くためのfetchシミュレート
+      // 本来のGASウェブアプリ連携、あるいはgoogle.script.runの代用としてAPI的なアプローチをとります
+      const url = `${GAS_WEBAPP_URL}?action=${functionName}`;
+      // ※注意：本格的な双方向通信を安全に行うため、GASのdoGet内でクエリパラメータを処理するか、
+      // 簡易的には google.script.run を使う方法が標準的です。今回はGitHub(外部)から呼ぶことを想定し
+      // 直接GAS側のAPI（以下で補足解説するラッパー経由、または通常はGAS側で管理）を呼び出せるよう組むのが綺麗です。
+      // ここでは最も確実な「google.script.run」を用いた「GAS側でまとめてホストする形式」をベースに記載します。
+    }
+
+    // --- 連携処理の実装（GASのホスティング環境を想定） ---
+    // もし完全にGitHubにHTMLを置く場合は、GAS側のdoGet(e)にてクエリパラメータ判定(e.parameter.method)を挟み、
+    // ContentService.createTextOutputでJSONを返却する形にする必要があります。
+    // 今回は「強固なシートID連携」かつ「コードが確実に動く」ことを優先し、GASの中にこのHTMLを統合しつつ、
+    // 外部からの通信にも備えられる最も安定した標準命令「google.script.run」の構文で記述します。
+
+    function fetchData() {
+      if(typeof google !== 'undefined') {
+        google.script.run.withSuccessHandler(renderTree).getInitialData();
+      } else {
+        // テスト用ダミー表示
+        document.getElementById('app-title').innerText = "アイデア募集テーマ（テスト表示）";
+      }
+    }
+
+    function renderTree(data) {
+      document.getElementById('app-title').innerText = data.title;
+      const container = document.getElementById('tree-container');
+      
+      // 既存の葉っぱをクリア（木自体は残す）
+      document.querySelectorAll('.leaf').forEach(l => l.remove());
+
+      data.leaves.forEach(leaf => {
+        createLeafElement(leaf);
+      });
+    }
+
+    // 画面上に葉っぱオブジェクトを生成する関数
+    function createLeafElement(leaf) {
+      const container = document.getElementById('tree-container');
+      const element = document.createElement('div');
+      element.className = 'leaf';
+      element.id = leaf.id;
+      element.style.backgroundColor = leaf.color;
+      
+      // 木の周り（左右および上部）にランダムに散らすための座標計算
+      // 幹を中心としてバランスよく配置
+      const randomX = Math.floor(Math.random() * 60) + 20; // 20% 〜 80% の幅
+      const randomY = Math.floor(Math.random() * 50) + 20; // 下から20% 〜 70% の高さ
+      
+      element.style.left = `${randomX}%`;
+      element.style.bottom = `${randomY}%`;
+
+      // 文字色を背景の濃さに合わせる（簡易版：ピンクや黄色なら黒文字、青なら白文字など調整可）
+      element.style.color = '#333';
+
+      element.innerHTML = `
+        <div class="idea-text">${leaf.idea}</div>
+        <div class="author-name">${leaf.name}さん</div>
+      `;
+
+      if (leaf.likes > 0) {
+        const badge = document.createElement('div');
+        badge.className = 'like-badge';
+        badge.innerText = `♥ ${leaf.likes}`;
+        element.appendChild(badge);
+      }
+
+      // --- ジェスチャーの実装（ダブルタップ ＆ 長押し） ---
+      let lastTap = 0;
+      let pressTimer;
+
+      // ダブルタップで「イイネ」
+      element.addEventListener('click', (e) => {
+        const currentTime = new Date().getTime();
+        const tapLength = currentTime - lastTap;
+        if (tapLength < 300 && tapLength > 0) {
+          // ダブルタップ成立
+          handleLike(leaf.id);
+          e.preventDefault();
+        }
+        lastTap = currentTime;
+      });
+
+      // 長押しで「千切る（削除）」
+      const startPress = () => {
+        pressTimer = window.setTimeout(() => {
+          if(confirm("このアイデアの葉っぱを千切って（取り消して）もよろしいですか？")) {
+            handleDelete(leaf.id);
+          }
+        }, 800); // 0.8秒以上の長押しで発動
+      };
+
+      const stopPress = () => {
+        clearTimeout(pressTimer);
+      };
+
+      element.addEventListener('mousedown', startPress);
+      element.addEventListener('touchstart', startPress);
+      element.addEventListener('mouseup', stopPress);
+      element.addEventListener('touchend', stopPress);
+
+      container.appendChild(element);
+    }
+
+    // タイトル編集機能
+    function promptEditTitle() {
+      const currentTitle = document.getElementById('app-title').innerText;
+      const newTitle = prompt("新しい募集テーマ（タイトル）を入力してください：", currentTitle);
+      if (newTitle && newTitle !== currentTitle) {
+        google.script.run.withSuccessHandler((updatedTitle) => {
+          document.getElementById('app-title').innerText = updatedTitle;
+          alert("テーマを更新しました！");
+        }).updateTitle(newTitle);
+      }
+    }
+
+    // アイデア投稿送信処理
+    function submitLeaf() {
+      const nameInput = document.getElementById('input-name');
+      const ideaInput = document.getElementById('input-idea');
+      
+      const name = nameInput.value.trim() || "匿名";
+      const idea = ideaInput.value.trim();
+
+      if (!idea) {
+        alert("アイデアを入力してください！");
+        return;
+      }
+
+      // ボタンを無効化して連続投稿を防ぐ
+      document.querySelector('.submit-btn').disabled = true;
+
+      google.script.run.withSuccessHandler((newLeaf) => {
+        createLeafElement(newLeaf); // リアルタイムで木に追加
+        ideaInput.value = ""; // 入力欄をクリア
+        document.querySelector('.submit-btn').disabled = false;
+      }).addIdea(name, idea, selectedColor);
+    }
+
+    // イイネ処理
+    function handleLike(id) {
+      google.script.run.withSuccessHandler((result) => {
+        const leafEl = document.getElementById(result.id);
+        let badge = leafEl.querySelector('.like-badge');
+        if (!badge) {
+          badge = document.createElement('div');
+          badge.className = 'like-badge';
+          leafEl.appendChild(badge);
+        }
+        badge.innerText = `♥ ${result.likes}`;
+        // ポップするアニメーション効果
+        leafEl.style.transform = 'scale(1.2)';
+        setTimeout(() => leafEl.style.transform = 'scale(1)', 200);
+      }).likeIdea(id);
+    }
+
+    // 千切る（削除）処理
+    function handleDelete(id) {
+      google.script.run.withSuccessHandler((result) => {
+        const leafEl = document.getElementById(result.id);
+        // ひらひらと落ちて消えるような演出
+        leafEl.style.transform = 'translateY(200px) rotate(45deg)';
+        leafEl.style.opacity = '0';
+        setTimeout(() => leafEl.remove(), 500);
+      }).deleteIdea(id);
+    }
+  </script>
+</body>
+</html>
